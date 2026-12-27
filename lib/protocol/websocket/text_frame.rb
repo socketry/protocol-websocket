@@ -24,7 +24,7 @@ module Protocol
 				buffer.force_encoding(Encoding::UTF_8)
 				
 				unless buffer.valid_encoding?
-					raise ProtocolError, "invalid UTF-8 in text frame!"
+					raise ProtocolError.new("invalid UTF-8 in text frame!", Error::INVALID_PAYLOAD)
 				end
 				
 				return TextMessage.new(buffer)

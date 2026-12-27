@@ -8,6 +8,7 @@
 require "socket"
 require "securerandom"
 require "protocol/websocket/connection"
+require "protocol/websocket/extension/compression"
 
 describe Protocol::WebSocket::Connection do
 	let(:sockets) {Socket.pair(Socket::PF_UNIX, Socket::SOCK_STREAM)}
@@ -187,6 +188,8 @@ describe Protocol::WebSocket::Connection do
 			expect do
 				connection.read
 			end.to raise_exception(Protocol::WebSocket::ProtocolError, message: be =~ /unexpected continuation/)
+			
+			expect(client.read_frame.unpack).to be == [Protocol::WebSocket::Error::PROTOCOL_ERROR, "Received unexpected continuation!"]
 		end
 	end
 	
@@ -217,6 +220,8 @@ describe Protocol::WebSocket::Connection do
 			expect do
 				connection.read_frame
 			end.to raise_exception(Protocol::WebSocket::ProtocolError, message: be =~ /reserved flags set/)
+			
+			expect(client.read_frame.unpack).to be == [Protocol::WebSocket::Error::PROTOCOL_ERROR, "Received frame with reserved flags set!"]
 		end
 		
 		it "closes connection if general exception occurs during processing" do
@@ -239,6 +244,7 @@ describe Protocol::WebSocket::Connection do
 			
 			frame = client.read_frame
 			expect(frame).to be_a(Protocol::WebSocket::CloseFrame)
+			expect(frame.unpack).to be == [Protocol::WebSocket::Error::PROTOCOL_ERROR, "Fake error"]
 		end
 	end
 	
@@ -376,7 +382,7 @@ describe Protocol::WebSocket::Connection do
 		let(:payload2) {"\xf4\x90\x80\x80".b}
 		let(:payload3) {"\x65\x64\x69\x74\x65\x64".b}
 		
-		it "fails with protocol error" do
+		it "fails with invalid payload error" do
 			thread = Thread.new do
 				client.write_frame(Protocol::WebSocket::TextFrame.new(false, payload1))
 				client.write_frame(Protocol::WebSocket::ContinuationFrame.new(false, payload2))
@@ -385,12 +391,62 @@ describe Protocol::WebSocket::Connection do
 			
 			expect do
 				connection.read
-			end.to raise_exception(Protocol::WebSocket::ProtocolError)
+			end.to raise_exception(Protocol::WebSocket::ProtocolError).and(have_attributes(code: be == Protocol::WebSocket::Error::INVALID_PAYLOAD))
 			
 			thread.join
+			
+			expect(client.read_frame.unpack).to be == [Protocol::WebSocket::Error::INVALID_PAYLOAD, "invalid UTF-8 in text frame!"]
 		ensure
 			client.close
 			server.close
+		end
+	end
+	
+	with "invalid UTF-8" do
+		it "closes with invalid payload error for a text frame" do
+			client.write_frame(Protocol::WebSocket::TextFrame.new(true, "\xce\xba\xff".b))
+			
+			expect do
+				connection.read
+			end.to raise_exception(Protocol::WebSocket::ProtocolError).and(have_attributes(code: be == Protocol::WebSocket::Error::INVALID_PAYLOAD))
+			
+			expect(connection).to be(:closed?)
+			expect(client.read_frame.unpack).to be == [Protocol::WebSocket::Error::INVALID_PAYLOAD, "invalid UTF-8 in text frame!"]
+		end
+		
+		it "closes with invalid payload error for a close reason" do
+			client.write_frame(Protocol::WebSocket::CloseFrame.new(true, [1000, "\xce\xba\xff".b].pack("na*")))
+			
+			expect do
+				connection.read
+			end.to raise_exception(Protocol::WebSocket::ProtocolError).and(have_attributes(code: be == Protocol::WebSocket::Error::INVALID_PAYLOAD))
+			
+			expect(client.read_frame.unpack).to be == [Protocol::WebSocket::Error::INVALID_PAYLOAD, "Invalid UTF-8 in close reason!"]
+		end
+		
+		it "closes with invalid payload error for a compressed text message" do
+			connection.reserve!(Protocol::WebSocket::Frame::RSV1)
+			connection.reader = Protocol::WebSocket::Extension::Compression::Inflate.new(connection)
+			
+			# Compress the payload as permessage-deflate does, without the trailing 0x00 0x00 0xff 0xff:
+			deflate = Zlib::Deflate.new(Zlib::DEFAULT_COMPRESSION, -Zlib::MAX_WBITS)
+			payload = deflate.deflate("\xce\xba\xff".b, Zlib::SYNC_FLUSH).byteslice(0...-4)
+			
+			frame = Protocol::WebSocket::TextFrame.new(true, payload)
+			frame.flags |= Protocol::WebSocket::Frame::RSV1
+			client.write_frame(frame)
+			
+			expect do
+				connection.read
+			end.to raise_exception(Protocol::WebSocket::ProtocolError).and(have_attributes(code: be == Protocol::WebSocket::Error::INVALID_PAYLOAD))
+			
+			expect(client.read_frame.unpack).to be == [Protocol::WebSocket::Error::INVALID_PAYLOAD, "invalid UTF-8 in text frame!"]
+		end
+		
+		it "accepts a binary frame which is not valid UTF-8" do
+			client.write_frame(Protocol::WebSocket::BinaryFrame.new(true, "\xce\xba\xff".b))
+			
+			expect(connection.read).to be == "\xce\xba\xff".b
 		end
 	end
 	

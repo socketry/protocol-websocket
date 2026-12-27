@@ -7,6 +7,8 @@
 # Copyright, 2025, by Taleh Zaliyev.
 # Copyright, 2026, by William T. Nelson.
 
+require "securerandom"
+
 require_relative "error"
 
 module Protocol
