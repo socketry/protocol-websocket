@@ -24,9 +24,9 @@ $ bundle add protocol-websocket
 We can create a small bi-directional WebSocket client server:
 
 ~~~ ruby
-require 'protocol/websocket'
-require 'protocol/websocket/connection'
-require 'socket'
+require "protocol/websocket"
+require "protocol/websocket/connection"
+require "socket"
 
 sockets = Socket.pair(Socket::PF_UNIX, Socket::SOCK_STREAM)
 
@@ -47,9 +47,9 @@ server.read
 We can also use the {ruby Protocol::WebSocket::Message} class to read and write messages:
 
 ~~~ ruby
-require 'protocol/websocket'
-require 'protocol/websocket/connection'
-require 'socket'
+require "protocol/websocket"
+require "protocol/websocket/connection"
+require "socket"
 
 sockets = Socket.pair(Socket::PF_UNIX, Socket::SOCK_STREAM)
 
