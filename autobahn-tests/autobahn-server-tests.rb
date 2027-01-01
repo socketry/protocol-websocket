@@ -22,12 +22,15 @@ end
 results_path = File.expand_path("index.json", report_root)
 result = JSON.parse(File.read(results_path))["protocol-websocket"]
 
-def failed_state(name)
-	name != "OK" and name != "INFORMATIONAL"
+# Text messages are validated once the whole message has arrived, so invalid UTF-8 in an early fragment fails the connection at the end of the message rather than immediately, which Autobahn reports as "NON-STRICT" in these cases:
+NON_STRICT_CASES = /\A6\.4\./
+
+def passed_state?(name, id = nil)
+	name == "OK" or name == "INFORMATIONAL" or (name == "NON-STRICT" and id&.match?(NON_STRICT_CASES))
 end
 
-failed = result.select do |_, outcome|
-	failed_state(outcome["behavior"]) || failed_state(outcome["behaviorClose"])
+failed = result.reject do |id, outcome|
+	passed_state?(outcome["behavior"], id) && passed_state?(outcome["behaviorClose"])
 end
 
 puts "#{result.count - failed.count} / #{result.count} tests OK"

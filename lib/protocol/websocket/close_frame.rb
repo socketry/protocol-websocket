@@ -36,7 +36,7 @@ module Protocol
 					reason.force_encoding(Encoding::UTF_8)
 					
 					unless reason.valid_encoding?
-						raise ProtocolError, "Invalid UTF-8 in close reason!"
+						raise ProtocolError.new("Invalid UTF-8 in close reason!", Error::INVALID_PAYLOAD)
 					end
 					
 					[code, reason]

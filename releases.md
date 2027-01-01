@@ -1,5 +1,10 @@
 # Releases
 
+## Unreleased
+
+  - Close the connection with status code 1007 (invalid payload) instead of 1002 (protocol error) when a text message or a close reason is not valid UTF-8, as specified by RFC 6455.
+  - Require `securerandom` in `Protocol::WebSocket::Frame`, so masked frames can be created when nothing else has loaded it.
+
 ## v0.21.3
 
   - Adopt reviewed GitHub release pull requests, RubyGems Trusted Publishing, and release attestations instead of legacy certificate signing.

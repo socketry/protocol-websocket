@@ -6,9 +6,23 @@
 # Copyright, 2026, by William T. Nelson.
 
 require "protocol/websocket/frame"
+require "open3"
+require "rbconfig"
 
 describe Protocol::WebSocket::Frame do
 	let(:frame) {subject.new}
+	
+	with "mask: true" do
+		it "can generate a mask when only protocol-websocket is loaded" do
+			# Run in a new process, as this one may already have loaded `securerandom`. It gets the same load path, but doesn't load anything else:
+			script = 'require "protocol/websocket"; print "mask=#{Protocol::WebSocket::TextFrame.new(true, mask: true).mask.bytesize}"'
+			load_path = $LOAD_PATH.flat_map{|path| ["-I", path]}
+			output, status = Open3.capture2e(RbConfig.ruby, *load_path, "-e", script)
+			
+			expect(status).to be(:success?)
+			expect(output).to be =~ /^mask=4\z/
+		end
+	end
 	
 	with "#pack" do
 		it "rejects excessively large frames" do

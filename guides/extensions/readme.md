@@ -9,8 +9,8 @@ WebSockets have a mechanism for implementing extensions. At the time of writing,
 Clients and servers can negotiate a set of extensions to use. The server can accept or reject these extensions. The client can then instantiate the extensions and apply them to the connection. More specifically, clients need to define a set of extensions they want to support:
 
 ~~~ ruby
-require 'protocol/websocket'
-require 'protocol/websocket/extensions'
+require "protocol/websocket"
+require "protocol/websocket/extensions"
 
 client_extensions = Protocol::WebSocket::Extensions::Client.new([
 	[Protocol::WebSocket::Extension::Compression, {}]
@@ -19,7 +19,7 @@ client_extensions = Protocol::WebSocket::Extensions::Client.new([
 offer_headers = []
 
 client_extensions.offer do |header|
-	offer_headers << header.join(';')
+	offer_headers << header.join(";")
 end
 
 offer_headers # => ["permessage-deflate;client_max_window_bits"]
@@ -35,7 +35,7 @@ server_extensions = Protocol::WebSocket::Extensions::Server.new([
 accepted_headers = []
 
 server_extensions.accept(offer_headers) do |header|
-	accepted_headers << header.join(';')
+	accepted_headers << header.join(";")
 end
 
 accepted_headers # => ["permessage-deflate;client_max_window_bits=15"]
@@ -56,8 +56,8 @@ client_extensions.accepted
 Once the extensions are negotiated, they can be applied to the connection:
 
 ~~~ ruby
-require 'protocol/websocket/connection'
-require 'socket'
+require "protocol/websocket/connection"
+require "socket"
 
 sockets = Socket.pair(Socket::PF_UNIX, Socket::SOCK_STREAM)
 
